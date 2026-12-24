@@ -321,8 +321,8 @@ const N=420,tiles=Array.from({length:N},(_,k)=>{
  const y=1-2*(k+.5)/N,r=Math.sqrt(1-y*y),t=k*2.39996,X=Math.cos(t)*r,Z=Math.sin(t)*r;
  return{v:[X,y,Z],m:Math.min(3,Math.floor((Math.atan2(Z,X)+Math.PI)/(Math.PI/2))),z:0,rgb:[51,65,92],to:[51,65,92],next:0};
 });
-const GREEN=[24,212,122],RED=[255,51,85],WHITE=[244,248,255],BLUE=[47,123,255],GREY=[51,65,92];
-const anchors={},HEXS=['#18d47a','#ff3355','#f4f8ff','#2f7bff','#33415c'],sprites={};
+const GREEN=[0,245,212],RED=[255,0,127],WHITE=[224,247,255],BLUE=[157,78,221],GREY=[30,40,65];
+const anchors={},HEXS=['#00f5d4','#ff007f','#e0f7ff','#9d4edd','#1e2841'],sprites={};
 function glow(px,py,r,c){
  let g=sprites[c];
  if(!g){g=sprites[c]=document.createElement('canvas');g.width=g.height=256;const q=g.getContext('2d'),a=q.createRadialGradient(128,128,0,128,128,128);
@@ -372,7 +372,7 @@ function draw(ts){
    const base=ring.map(q=>rot(q));x.fillStyle='rgba(255,255,255,.07)';x.strokeStyle='rgba(255,255,255,.22)';
    for(let j=0;j<6;j++)poly([base[j],base[(j+1)%6],top[(j+1)%6],top[j]]);
   }
-  x.fillStyle=`rgba(255,255,255,${.12+.22*z})`;x.strokeStyle=`rgba(255,255,255,${.35+.55*z})`;poly(top);
+x.fillStyle=`rgba(12,24,48,${.35+.35*z})`;x.strokeStyle=`rgba(0,245,212,${.18+.38*z})`;poly(top);
   const r=R*s*.19*(.55+.45*z),[px,py]=t.p,hex='#'+t.rgb.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
   x.fillStyle='#050a14';x.beginPath();x.arc(px,py,r*1.9,0,7);x.fill();
   glow(px,py,r*2.1,HEXS[t.to===GREEN?0:t.to===RED?1:t.to===WHITE?2:t.to===BLUE?3:4]);
@@ -391,7 +391,7 @@ function draw(ts){
   for(let n=9;n>=0;n--){const k=(ts*.00035+phase)%1-n*.011;if(k>0){const [px,py]=bez(p,k);x.globalAlpha=1-n/10;glow(px,py,7-n*.5,n?c:'#ffffff')}}
   x.globalAlpha=1;x.fillStyle='#050a14';x.beginPath();x.arc(...p[3],4.5,0,7);x.fill();glow(...p[3],9,c);dot(p[3],1.6,'#ffffff');
  };
- const HEX=new Map([[GREEN,'#18d47a'],[RED,'#ff3355'],[WHITE,'#f4f8ff'],[BLUE,'#2f7bff']]);
+const HEX=new Map([[GREEN,'#00f5d4'],[RED,'#ff007f'],[WHITE,'#e0f7ff'],[BLUE,'#9d4edd']]);
  const used=new Set(),paths={};
  M.forEach((m,i)=>{
   const g=info[i];if(!g.ok)return;
