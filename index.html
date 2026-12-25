@@ -87,7 +87,7 @@ const M=[
  {s:'paxgusdt',n:'XAUUSD*',c:'#ffd700',tv:'OANDA:XAUUSD',base:4000},
  {s:'solusdt',n:'SOL',c:'#f0f8ff',tv:'BINANCE:SOLUSDT',base:100},
  {s:'ethusdt',n:'ETH',c:'#38bdf8',tv:'BINANCE:ETHUSDT',base:2500}
-].map(m=>({...m,p:0,h:[],t:[],bids:[],asks:[],pos:null,pnl:0,last:0,ts:0,ex:0,cool:0,born:0}));
+].map(m=>({...m,p:0,h:[],t:[],bids:[],asks:[],pos:null,pnl:0,last:0,ts:0,ex:0,cool:0,born:0,c5:null,c5Dir:0,c5OpenedBucket:0}));
 let sel=0,tape=[],parts=[],auto=false,start=10000,cash=10000,fees=0,hist=[],scanM=0,lastMsg=0,ws,url=0;
 
 let tf='1m';
@@ -146,8 +146,23 @@ M.forEach((m,i)=>{
  $('core').appendChild(d);
 });
 
+function updateCandle5s(m,p,now){
+ const bucket=Math.floor(now/5000);
+ if(!m.c5||m.c5.bucket!==bucket){
+  m.c5={bucket,o:p,h:p,l:p,c:p};
+ }else{
+  m.c5.h=Math.max(m.c5.h,p);
+  m.c5.l=Math.min(m.c5.l,p);
+  m.c5.c=p;
+ }
+ const delta=m.c5.c-m.c5.o;
+ if(delta>0)m.c5Dir=1;
+ else if(delta<0)m.c5Dir=-1;
+}
+
 function trade(i,p,q,sell){
  const m=M[i],now=Date.now();m.p=p;m.t.push({now,p,v:p*q,sell});
+ updateCandle5s(m,p,now);
  tape.unshift({i,p,q,sell});tape.length=Math.min(tape.length,14);
  if(now-m.last>250&&parts.length<150){m.last=now;parts.push({i,k:0,sell})}
 }
@@ -161,7 +176,7 @@ function connect(){
   lastMsg=m.ts=Date.now();m.born=m.born||m.ts;
   status('DATA ASLI BINANCE • UANG SIMULASI','#0b4f7a');
   if(data.e)trade(i,+data.p,+data.q,data.m);
-  else{ofi(m,data);m.bids=data.bids;m.asks=data.asks;if(!m.p&&data.bids[0])m.p=+data.bids[0][0]}
+  else{ofi(m,data);m.bids=data.bids;m.asks=data.asks;if(!m.p&&data.bids[0]){m.p=+data.bids[0][0];updateCandle5s(m,m.p,lastMsg)}}
  };
  ws.onclose=()=>{status('TERPUTUS, mencoba lagi (eksekusi dihentikan)','#8a6d00');M.forEach(m=>{m.ts=0;m.born=0});url=1-url;setTimeout(connect,3000)};
 }
@@ -243,7 +258,9 @@ function open_(i,dir,by){
  const m=M[i],amt=+$('amt').value,f=amt*.001;
  if(!fresh(m))return say('Data '+m.n+' belum tersedia');
  if(!(amt>=10)||amt+f>cash)return say('Saldo tidak cukup atau nilai di bawah $10');
- const p=price(m,dir);cash-=amt+f;fees+=f;m.pos={dir,amt,p,fee:f};
+ const now=Date.now(),p=price(m,dir);cash-=amt+f;fees+=f;
+ m.pos={dir,amt,p,fee:f,openedAt:now,bucket:Math.floor(now/5000)};
+ m.c5OpenedBucket=Math.floor(now/5000);
  log(m,dir>0?'BELI':'JUAL',p,by);say('');
 }
 function manual(dir){
@@ -252,7 +269,7 @@ function manual(dir){
  open_(i,dir,'Manual');
 }
 function reset(){
- start=Math.max(100,+$('start').value||10000);cash=start;fees=0;hist=[];M.forEach(m=>{m.pos=null;m.pnl=0});say('Akun direset');render();
+ start=Math.max(100,+$('start').value||10000);cash=start;fees=0;hist=[];M.forEach(m=>{m.pos=null;m.pnl=0;m.c5OpenedBucket=0});say('Akun direset');render();
 }
 $('pick').innerHTML=M.map((m,i)=>`<option value="${i}">${m.n}</option>`).join('');
 $('auto').onclick=()=>{auto=!auto;$('auto').textContent=(auto?'■ ':'▶ ')+'Eksekusi otomatis: '+(auto?'AKTIF':'MATI');$('auto').className=auto?'on':''};
@@ -281,33 +298,39 @@ const fmt=(v,d=2)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFrac
 let turn=0;
 setInterval(()=>{
  const i=scanM=turn++%4,m=M[i];if(!fresh(m))return;
- if(!m.rec||Date.now()-m.recAt>20000)return;
- const a=analyze(m),q=m.rec,dir=q.all>.1?1:q.all<-.1?-1:0;a.act=dir>0?'BELI':dir<0?'JUAL':'TAHAN';a.score=q.all;
- $('list').insertAdjacentHTML('afterbegin',`<div class="d ${a.act}"><div><b style="color:${m.c}">${m.n} · ${q.label}</b><b>${Math.round(q.all*100)}</b></div><div><span>${fmt(m.p)}</span><span>TF ${tf}</span></div><div><span>MA ${q.ma}</span><span>Osilator ${q.osc}</span></div></div>`);
+ const a=analyze(m),q=m.rec||{all:m.c5Dir*.2,ma:'-',osc:'-',label:'5S'};
+ const dir=m.c5Dir||(q.all>.1?1:q.all<-.1?-1:0);
+ a.act=dir>0?'BELI':dir<0?'JUAL':'TAHAN';a.score=q.all;
+ $('list').insertAdjacentHTML('afterbegin',`<div class="d ${a.act}"><div><b style="color:${m.c}">${m.n} · ${dir>0?'5S NAIK':dir<0?'5S TURUN':q.label}</b><b>${Math.round(a.score*100)}</b></div><div><span>${fmt(m.p)}</span><span>TF 5s</span></div><div><span>MA ${q.ma}</span><span>Osilator ${q.osc}</span></div></div>`);
  while($('list').children.length>9)$('list').lastChild.remove();
- if(auto&&dir&&Date.now()-m.born>60000&&Date.now()>m.cool&&(!m.pos||m.pos.dir!=dir)){
-  m.cool=Date.now()+60000;
-  if(m.pos)close_(i,'Bot');
-  if(!m.pos)open_(i,dir,'Bot');
- }
 },900);
 
-// Auto Take-Profit $3 bersih & langsung eksekusi ulang
+// Eksekusi 4 pasar bersamaan setiap detik mengikuti candle 5s, auto-close 3.5s, re-entry di candle 5s baru + TP $3
 setInterval(()=>{
  if(!auto)return;
+ const now=Date.now(),curBucket=Math.floor(now/5000);
  M.forEach((m,i)=>{
-  if(!m.pos||!fresh(m))return;
-  const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),closeFee=amt*.001,netProfit=gross-closeFee-fee;
-  if(netProfit>=3){
-   close_(i,'Bot TP $3');
-   if(!m.pos&&m.rec){
-    const nextDir=m.rec.all>.1?1:m.rec.all<-.1?-1:dir;
-    open_(i,nextDir,'Bot');
-    m.cool=Date.now()+60000;
+  if(!fresh(m))return;
+  updateCandle5s(m,m.p,now);
+
+  // 1) Auto-close setelah 3.5 detik atau jika TP $3 bersih tercapai
+  if(m.pos){
+   const age=now-(m.pos.openedAt||now);
+   const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),closeFee=amt*.001,netProfit=gross-closeFee-fee;
+   if(age>=3500){
+    close_(i,'Bot 3.5s');
+   }else if(netProfit>=3){
+    close_(i,'Bot TP $3');
    }
   }
+
+  // 2) Eksekusi lagi saat belum ada posisi & candle 5s baru muncul (atau belum pernah buka di bucket ini)
+  if(!m.pos&&m.c5OpenedBucket!==curBucket){
+   const dir=m.c5Dir||(m.rec?(m.rec.all>=0?1:-1):1);
+   open_(i,dir,'Bot 5s');
+  }
  });
-},300);
+},1000);
 
 setInterval(()=>{M.forEach((m,i)=>{
  if(!m.p)return;m.h.push(m.p);m.hAt=Date.now();if(m.h.length>240)m.h.shift();
@@ -360,20 +383,17 @@ function draw(ts){
   m.amp=m.amp?m.amp+(max-m.amp)*.02:max;
   return{h,n,max:m.amp,frac:Math.min(1,(now-(m.hAt||0))/500),ok:fresh(m),ex:m.ex>now,share:all?buy/all:.5};
  });
- // ukuran balok heksagon diperbesar (sebelumnya .56)
  const s=Math.sqrt(4*Math.PI/N)*.78;
  tiles.map(t=>({t,z:rot(t.v)[2]})).sort((a,b)=>a.z-b.z).forEach(({t,z})=>{
-  const g=info[t.m],[a,b,c]=t.v,k=g.n-Math.floor((b+1)*10);
+  const g=info[t.m],[a,b,c]=t.v;
   if(ts>t.next){
    const q=Math.random();
    t.to=!g.ok?GREY:g.ex&&q<.7?BLUE:t.m==scanM&&q<.3?WHITE:Math.random()<g.share?GREEN:RED;
    t.next=ts+(g.ex?150:400)+Math.random()*(g.ex?500:2600);
   }
   t.rgb=t.rgb.map((v,i)=>v+(t.to[i]-v)*.16);
-  const col=`rgb(${t.rgb.map(Math.round)})`;
   const pos=g.n-(b+1)*10-1+g.frac;
   const at=q=>{const i=Math.floor(q);return g.h[i]+(g.h[Math.min(g.n,i+1)]-g.h[i])*(q-i)};
-  // gerakan naik-turun lebih tinggi (.36) dan lebih cepat (.025)
   const target=pos>=4?Math.max(-1,Math.min(1,(at(pos)-at(pos-4))/g.max))*.36:0;
   t.vz=((t.vz||0)+(target-t.z)*.025)*.82;t.z+=t.vz;
   const l=Math.hypot(a,c)||1,u=[c/l,0,-a/l],w=[b*u[2],c*u[0]-a*u[2],-b*u[0]];
