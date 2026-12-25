@@ -4,84 +4,305 @@
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>REY-TRADE Neural Desk</title>
+<title>REY-TRADE // Neural Desk — Black Hole Edition</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#050a14;color:#cfe0ff;font:11px/1.45 "JetBrains Mono",Consolas,monospace;padding:8px}
-.box{background:#081020;border:1px solid #1b2b4a;padding:8px;min-width:0}
-h2{font-size:11px;color:#8fb6ff;margin-bottom:6px}
-header{display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-bottom:6px}
-header b{font-size:18px;color:#fff}
-#mode{padding:2px 8px;background:#8a5a00;color:#fff}
+body{
+  background:#02040a;
+  color:#d6e4ff;
+  font:11px/1.45 "JetBrains Mono",Consolas,monospace;
+  padding:10px;
+  min-height:100vh;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:geometricPrecision;
+}
+#space-bg{
+  position:fixed;
+  inset:0;
+  width:100vw;
+  height:100vh;
+  z-index:-2;
+  pointer-events:none;
+}
+.vignette{
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:radial-gradient(circle at 50% 45%,transparent 28%,#010206b8 85%,#000 100%);
+}
+.box{
+  background:rgba(6,13,28,0.62);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(0,210,255,0.22);
+  border-radius:10px;
+  padding:10px;
+  min-width:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.08),0 8px 32px rgba(0,0,0,0.55),0 0 18px rgba(0,210,255,0.08);
+}
+h2{font-size:11px;color:#7dd3fc;margin-bottom:6px;letter-spacing:.4px;text-transform:uppercase}
+header{
+  display:flex;
+  flex-wrap:wrap;
+  gap:16px;
+  align-items:center;
+  margin-bottom:8px;
+  padding:8px 12px;
+  background:rgba(6,13,28,0.68);
+  backdrop-filter:blur(12px);
+  border:1px solid rgba(0,210,255,0.28);
+  border-radius:10px;
+  box-shadow:0 0 24px rgba(0,210,255,0.12);
+}
+header b{font-size:17px;color:#fff;letter-spacing:1px}
+#mode{padding:3px 10px;background:#8a5a00;color:#fff;border-radius:999px;font-size:10px}
+#mode::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;margin-right:6px}
 .g{color:#00d2ff}.r{color:#ffd700}
-button{font:inherit;background:#0d1a33;color:#cfe0ff;border:1px solid #2b4576;padding:3px 10px;cursor:pointer}
-button.on{background:#00d2ff;color:#050a14;font-weight:700}
-#tv{height:420px}
-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:6px;margin:6px 0}
-#core{position:relative;height:640px;padding:0}
+button{
+  font:inherit;
+  background:rgba(13,26,51,0.75);
+  color:#cfe0ff;
+  border:1px solid rgba(43,69,118,0.85);
+  padding:4px 10px;
+  border-radius:5px;
+  cursor:pointer;
+  transition:.15s;
+}
+button:hover{border-color:#00d2ff;color:#fff}
+button.on{background:#00d2ff;color:#050a14;font-weight:700;box-shadow:0 0 12px rgba(0,210,255,0.5)}
+button svg{width:12px;height:12px;vertical-align:-2px;margin-right:5px;fill:currentColor}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:8px;margin-top:6px}
+#tv{
+  height:420px;
+  border-radius:8px;
+  overflow:hidden;
+  border:1px solid rgba(0,210,255,0.25);
+  background:rgba(4,9,20,0.85);
+}
+#ta{
+  border-radius:8px;
+  overflow:hidden;
+  border:1px solid rgba(0,210,255,0.18);
+  background:rgba(4,9,20,0.55);
+}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:8px;margin:8px 0}
+#core{position:relative;height:640px;padding:0;overflow:hidden}
 canvas{width:100%;height:100%;display:block}
-.m{position:absolute;left:8px;width:180px;height:140px;border:1px solid var(--c);background:#081020e6;padding:8px}
+.m{
+  position:absolute;left:8px;width:180px;height:140px;
+  border:1px solid var(--c);
+  border-radius:8px;
+  background:rgba(6,13,28,0.78);
+  backdrop-filter:blur(8px);
+  padding:8px;
+  box-shadow:0 0 16px -4px var(--c);
+}
 .m b{display:block;font-size:19px;color:#fff}
 .m svg{width:100%;height:42px}
+.m polyline{stroke-width:2;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--c))}
 #stack{height:640px;overflow:hidden}
-.d{border:1px solid;border-left-width:4px;padding:5px 8px;margin-bottom:5px;animation:in .5s ease-out}
-.d.BELI{border-color:#00d2ff;background:#07233a}.d.JUAL{border-color:#ffd700;background:#2b2307}.d.TAHAN{border-color:#2b4576}
+.d{border:1px solid;border-left-width:4px;border-radius:6px;padding:5px 8px;margin-bottom:5px;animation:in .5s ease-out;background:rgba(6,13,28,0.65)}
+.d.BELI{border-color:#00d2ff;background:rgba(7,35,58,0.7)}.d.JUAL{border-color:#ffd700;background:rgba(43,35,7,0.7)}.d.TAHAN{border-color:#2b4576}
 .d div{display:flex;justify-content:space-between}
 @keyframes in{from{transform:translateX(60px);height:0;opacity:0}}
-footer{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px}
-.row{display:flex;justify-content:space-between;padding:1px 4px;background:linear-gradient(to left,var(--b) var(--w),transparent var(--w))}
-#bar{height:16px;background:#ffd700;margin:4px 0 8px}#bar i{display:block;height:100%;background:#00d2ff;transition:width .4s}
-@media(max-width:850px){main,footer{grid-template-columns:1fr}.m{width:120px}}
-.acc{display:grid;grid-template-columns:1fr 1.6fr;gap:6px;margin-bottom:6px}
+footer{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}
+.row{display:flex;justify-content:space-between;padding:2px 5px;border-radius:3px;background:linear-gradient(to left,var(--b) var(--w),transparent var(--w))}
+#bar{height:14px;background:rgba(255,215,0,0.85);border-radius:999px;overflow:hidden;margin:4px 0 8px}
+#bar i{display:block;height:100%;background:linear-gradient(90deg,#0088ff,#00d2ff);transition:width .4s}
+.acc{display:grid;grid-template-columns:1fr 1.6fr;gap:8px;margin-bottom:8px}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
-input,select{font:inherit;background:#0d1a33;color:#fff;border:1px solid #2b4576;padding:3px 6px;width:90px}
-table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #1b2b4a;padding:3px 6px;text-align:right}td:first-child,th:first-child{text-align:left}
-.scroll{overflow:auto;max-height:220px}#auto.on{background:#00d2ff;color:#050a14}#msg{color:#ffe45c}
-.lg i{display:inline-block;width:10px;height:10px;margin:0 4px 0 10px}
-@media(max-width:850px){.acc{grid-template-columns:1fr}}
-@media(min-width:2400px){body{zoom:1.6}}
-.top{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:6px}
-@media(max-width:850px){.top{grid-template-columns:1fr}}
-body{-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;font-family:"JetBrains Mono",Consolas,monospace}
-.box{border-radius:6px;box-shadow:inset 0 1px 0 #ffffff12,0 0 18px #00d2ff1c}
-.lg i{width:13px;height:13px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 10px currentColor;vertical-align:-2px}
-.m{border-radius:6px;box-shadow:0 0 14px -4px var(--c)}
-.m polyline{stroke-width:2;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 3px var(--c))}
-button{border-radius:4px}button svg{width:12px;height:12px;vertical-align:-2px;margin-right:5px;fill:currentColor}
-#mode::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;margin-right:6px}
-.duo{display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-bottom:6px}
+input,select{
+  font:inherit;
+  background:rgba(8,18,38,0.85);
+  color:#fff;
+  border:1px solid rgba(0,210,255,0.3);
+  border-radius:5px;
+  padding:4px 6px;
+  width:90px;
+}
+table{width:100%;border-collapse:collapse}
+td,th{border-bottom:1px solid rgba(27,43,74,0.75);padding:4px 6px;text-align:right}
+td:first-child,th:first-child{text-align:left}
+.scroll{overflow:auto;max-height:220px}
+#auto.on{background:#00d2ff;color:#050a14}
+#msg{color:#ffe45c}
+.lg i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 10px currentColor;vertical-align:-2px;margin:0 4px 0 10px}
+.duo{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
 #sc,#em{height:340px}
-@media(max-width:850px){.duo{grid-template-columns:1fr}}
+@media(max-width:850px){main,footer,.acc,.top,.duo{grid-template-columns:1fr}.m{width:120px}}
+@media(min-width:2400px){body{zoom:1.5}}
 </style>
 </head>
 <body>
-<header><b>REY-TRADE // NEURAL DESK</b><span id="mode">MENGHUBUNGKAN…</span><span id="pnl"></span><span id="clock"></span></header>
-<section class="box"><div id="tabs"></div><div class="top"><div id="tv">Grafik TradingView memerlukan koneksi internet.</div><div id="ta"></div></div></section>
-<section class="box" style="margin-top:6px"><div class="ctl">
-<button id="auto">▶ Eksekusi otomatis: MATI</button>
-<span>Manual:</span><select id="pick"></select>
-<label>Nilai $ <input id="amt" type="number" value="1000" min="10"></label>
-<label>Fee % <input id="fee" type="number" value="0.04" min="0" step="0.01" style="width:68px"></label>
-<button onclick="manual(1)" class="g"><svg viewBox="0 0 24 24"><path d="M12 4l9 14H3z"/></svg>Beli</button><button onclick="manual(-1)" class="r"><svg viewBox="0 0 24 24"><path d="M12 20L3 6h18z"/></svg>Jual</button><button onclick="close_(+$('pick').value,'Manual')"><svg viewBox="0 0 24 24"><path d="M5 3l7 7 7-7 2 2-7 7 7 7-2 2-7-7-7 7-2-2 7-7-7-7z"/></svg>Tutup posisi</button>
-<label>Saldo awal $ <input id="start" type="number" value="10000" min="100"></label><button onclick="reset()"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5v4l6-5.500L12 0z"/></svg>Reset akun</button>
-<span id="msg"></span></div>
-<div class="ctl lg"><i style="background:#ffd700;color:#ffd700"></i>Seller dominan<i style="background:#00d2ff;color:#00d2ff"></i>Buyer dominan<i style="background:#f0f8ff;color:#f0f8ff"></i>Bot menganalisis<i style="background:#38bdf8;color:#38bdf8"></i>Bot eksekusi</div></section>
+<canvas id="space-bg"></canvas>
+<div class="vignette"></div>
+
+<header>
+  <b>REY-TRADE // NEURAL DESK</b>
+  <span id="mode">MENGHUBUNGKAN…</span>
+  <span id="pnl"></span>
+  <span id="clock"></span>
+</header>
+
+<section class="box">
+  <div id="tabs"></div>
+  <div class="top">
+    <div id="tv">Grafik TradingView memerlukan koneksi internet.</div>
+    <div id="ta"></div>
+  </div>
+</section>
+
+<section class="box" style="margin-top:8px">
+  <div class="ctl">
+    <button id="auto">▶ Eksekusi otomatis: MATI</button>
+    <span>Manual:</span><select id="pick"></select>
+    <label>Nilai $ <input id="amt" type="number" value="1000" min="10"></label>
+    <label>Fee % <input id="fee" type="number" value="0.04" min="0" step="0.01" style="width:68px"></label>
+    <button onclick="manual(1)" class="g"><svg viewBox="0 0 24 24"><path d="M12 4l9 14H3z"/></svg>Beli</button>
+    <button onclick="manual(-1)" class="r"><svg viewBox="0 0 24 24"><path d="M12 20L3 6h18z"/></svg>Jual</button>
+    <button onclick="close_(+$('pick').value,'Manual')"><svg viewBox="0 0 24 24"><path d="M5 3l7 7 7-7 2 2-7 7 7 7-2 2-7-7-7 7-2-2 7-7-7-7z"/></svg>Tutup posisi</button>
+    <label>Saldo awal $ <input id="start" type="number" value="10000" min="100"></label>
+    <button onclick="reset()"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5v4l6-5.500L12 0z"/></svg>Reset akun</button>
+    <span id="msg"></span>
+  </div>
+  <div class="ctl lg">
+    <i style="background:#ffd700;color:#ffd700"></i>Seller dominan
+    <i style="background:#00d2ff;color:#00d2ff"></i>Buyer dominan
+    <i style="background:#f0f8ff;color:#f0f8ff"></i>Bot menganalisis
+    <i style="background:#38bdf8;color:#38bdf8"></i>Bot eksekusi
+  </div>
+</section>
+
 <main>
- <section class="box" id="core"><canvas id="c"></canvas></section>
- <section class="box" id="stack"><h2>Decision stack</h2><div id="list"></div></section>
+  <section class="box" id="core"><canvas id="c"></canvas></section>
+  <section class="box" id="stack"><h2>Decision stack</h2><div id="list"></div></section>
 </main>
-<div class="duo"><section class="box"><h2>State circuit, tujuh sinyal <span id="scm"></span></h2><canvas id="sc"></canvas></section>
-<section class="box"><h2>Entanglement map (buku order)</h2><canvas id="em"></canvas></section></div>
-<div class="acc"><section class="box"><h2>Saldo dan keuntungan</h2><table id="acct"></table></section>
-<section class="box"><h2>Posisi per pasar</h2><div class="scroll"><table id="pos"></table></div></section></div>
-<section class="box" style="margin-bottom:6px"><h2>Riwayat eksekusi</h2><div class="scroll"><table id="hist"></table></div></section>
+
+<div class="duo">
+  <section class="box"><h2>State circuit, tujuh sinyal <span id="scm"></span></h2><canvas id="sc"></canvas></section>
+  <section class="box"><h2>Entanglement map (buku order)</h2><canvas id="em"></canvas></section>
+</div>
+
+<div class="acc">
+  <section class="box"><h2>Saldo dan keuntungan</h2><table id="acct"></table></section>
+  <section class="box"><h2>Posisi per pasar</h2><div class="scroll"><table id="pos"></table></div></section>
+</div>
+
+<section class="box" style="margin-bottom:8px"><h2>Riwayat eksekusi</h2><div class="scroll"><table id="hist"></table></div></section>
+
 <footer>
- <section class="box"><h2 id="bt">Order book</h2><div id="book"></div></section>
- <section class="box"><h2>Buyer vs seller (60 detik)</h2><div id="ratio"></div><div id="bar"><i></i></div><div id="vol"></div></section>
- <section class="box"><h2>Transaksi terbaru</h2><div id="tape"></div></section>
+  <section class="box"><h2 id="bt">Order book</h2><div id="book"></div></section>
+  <section class="box"><h2>Buyer vs seller (60 detik)</h2><div id="ratio"></div><div id="bar"><i></i></div><div id="vol"></div></section>
+  <section class="box"><h2>Transaksi terbaru</h2><div id="tape"></div></section>
 </footer>
+
 <script src="https://s3.tradingview.com/tv.js"></script>
 <script>
+// === ANIMASI BACKGROUND BLACK HOLE LUAR ANGKASA ===
+(function(){
+  const c = document.getElementById('space-bg');
+  const ctx = c.getContext('2d');
+  let W, H, stars = [];
+  function resize(){
+    W = c.width = window.innerWidth;
+    H = c.height = window.innerHeight;
+    stars = Array.from({length: 260}, () => ({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      r: Math.random()*1.5 + 0.3,
+      a: Math.random()*0.8 + 0.2,
+      s: Math.random()*0.008 + 0.002,
+      p: Math.random()*Math.PI*2
+    }));
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function renderSpace(ts){
+    const t = ts * 0.001;
+    ctx.fillStyle = '#02040a';
+    ctx.fillRect(0, 0, W, H);
+
+    // Nebula lembut biru-oranye di kejauhan
+    const cx = W * 0.52, cy = H * 0.44;
+    const minDim = Math.min(W, H);
+    const neb = ctx.createRadialGradient(cx, cy, minDim*0.05, cx, cy, minDim*0.65);
+    neb.addColorStop(0, 'rgba(255,165,60,0.18)');
+    neb.addColorStop(0.28, 'rgba(0,180,255,0.11)');
+    neb.addColorStop(0.6, 'rgba(18,40,90,0.08)');
+    neb.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = neb;
+    ctx.fillRect(0, 0, W, H);
+
+    // Bintang berkelip
+    for(const st of stars){
+      const alpha = st.a * (0.65 + 0.35*Math.sin(t*2 + st.p));
+      ctx.fillStyle = `rgba(220,238,255,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // Piringan akresi (gravitational lensing belakang)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.18);
+    const R = Math.max(85, minDim * 0.14);
+
+    // Cahaya lensing atas & bawah
+    const lens = ctx.createRadialGradient(0, 0, R*0.95, 0, 0, R*1.9);
+    lens.addColorStop(0, 'rgba(255,220,140,0.85)');
+    lens.addColorStop(0.2, 'rgba(0,210,255,0.35)');
+    lens.addColorStop(0.55, 'rgba(0,110,255,0.12)');
+    lens.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = lens;
+    ctx.beginPath();
+    ctx.arc(0, 0, R*1.9, 0, Math.PI*2);
+    ctx.fill();
+
+    // Cincin partikel berputar (piringan akresi horizontal)
+    for(let i=0;i<3;i++){
+      ctx.save();
+      ctx.scale(1, 0.24 + i*0.03);
+      ctx.rotate(t * (0.25 + i*0.08));
+      const g = ctx.createLinearGradient(-R*3.2, 0, R*3.2, 0);
+      g.addColorStop(0, 'rgba(0,210,255,0)');
+      g.addColorStop(0.2, i===1?'rgba(0,210,255,0.55)':'rgba(255,190,90,0.5)');
+      g.addColorStop(0.5, 'rgba(255,245,220,0.9)');
+      g.addColorStop(0.8, i===1?'rgba(255,170,60,0.55)':'rgba(0,210,255,0.45)');
+      g.addColorStop(1, 'rgba(0,210,255,0)');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = (18 - i*4);
+      ctx.beginPath();
+      ctx.arc(0, 0, R*(1.65 + i*0.42), 0, Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Event Horizon (inti hitam pekat)
+    ctx.fillStyle = '#000';
+    ctx.shadowColor = '#ffcf70';
+    ctx.shadowBlur = 24;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Cincin foton tipis
+    ctx.strokeStyle = 'rgba(255,235,190,0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, R*1.02, 0, Math.PI*2);
+    ctx.stroke();
+
+    ctx.restore();
+    requestAnimationFrame(renderSpace);
+  }
+  requestAnimationFrame(renderSpace);
+})();
+
 const $=id=>document.getElementById(id);
 const M=[
  {s:'btcusdt',n:'BTC',c:'#00d2ff',tv:'BINANCE:BTCUSDT',base:63000},
@@ -96,7 +317,38 @@ const feeRate=()=>Math.max(0,(+$('fee').value||0)/100);
 let tf='1m';
 function chart(){
  $('tabs').innerHTML=M.map((m,i)=>`<button class="${i==sel?'on':''}" onclick="sel=${i};chart()">${m.n}</button>`).join(' ')+' &nbsp; Timeframe '+['1m','5m','15m','1h'].map(t=>`<button class="${t==tf?'on':''}" onclick="setTf('${t}')">${t}</button>`).join(' ');
- if(window.TradingView){$('tv').innerHTML='';new TradingView.widget({container_id:'tv',symbol:M[sel].tv,interval:{'1m':'1','5m':'5','15m':'15','1h':'60'}[tf],theme:'dark',timezone:'Asia/Jakarta',width:'100%',height:420,locale:'id'})}
+ if(window.TradingView){
+  $('tv').innerHTML='';
+  new TradingView.widget({
+   container_id:'tv',
+   symbol:M[sel].tv,
+   interval:{'1m':'1','5m':'5','15m':'15','1h':'60'}[tf],
+   theme:'dark',
+   style:'1',
+   timezone:'Asia/Jakarta',
+   width:'100%',
+   height:420,
+   locale:'id',
+   toolbar_bg:'#050b18',
+   enable_publishing:false,
+   hide_side_toolbar:false,
+   allow_symbol_change:true,
+   backgroundColor:'rgba(4,9,20,0.88)',
+   gridColor:'rgba(0,210,255,0.08)',
+   overrides:{
+    "paneProperties.background":"#040914",
+    "paneProperties.backgroundType":"solid",
+    "paneProperties.vertGridProperties.color":"rgba(0,210,255,0.07)",
+    "paneProperties.horzGridProperties.color":"rgba(0,210,255,0.07)",
+    "mainSeriesProperties.candleStyle.upColor":"#00d2ff",
+    "mainSeriesProperties.candleStyle.downColor":"#ff4d6d",
+    "mainSeriesProperties.candleStyle.borderUpColor":"#00d2ff",
+    "mainSeriesProperties.candleStyle.borderDownColor":"#ff4d6d",
+    "mainSeriesProperties.candleStyle.wickUpColor":"#00d2ff",
+    "mainSeriesProperties.candleStyle.wickDownColor":"#ff4d6d"
+   }
+  });
+ }
  $('ta').innerHTML='<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div></div>';
  const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-technical-analysis.js';
  sc.textContent=JSON.stringify({symbol:M[sel].tv,interval:tf,width:'100%',height:420,colorTheme:'dark',isTransparent:true,showIntervalTabs:false,locale:'id'});
@@ -256,7 +508,7 @@ function close_(i,by){
  if(!fresh(m))return say('Data '+m.n+' belum tersedia');
  const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),f=amt*feeRate();
  cash+=amt+gross-f;fees+=f;const net=gross-f-fee;m.pnl+=net;m.pos=null;
- m.cool=Date.now()+60000; // cooldown 60 detik setelah tutup posisi
+ m.cool=Date.now()+60000;
  log(m,'TUTUP',out,by,net);
 }
 function open_(i,dir,by){
@@ -309,8 +561,6 @@ setInterval(()=>{
  while($('list').children.length>9)$('list').lastChild.remove();
 },900);
 
-// Bot dengan filter konfirmasi (m.rec + candle 5s + OFI >= 0.5 / <= -0.5),
-// filter volatilitas 10s >= 0.15%, TP $3 / SL -$4 bersih, pembalikan sinyal & cooldown 60s
 setInterval(()=>{
  if(!auto)return;
  const now=Date.now(),fr=feeRate();
@@ -320,7 +570,6 @@ setInterval(()=>{
   const recDir=m.rec.all>.1?1:m.rec.all<-.1?-1:0;
   const sig=signals(m),ofiRatio=sig.v[0],move10s=Math.abs(sig.v[4]);
 
-  // 1) Aturan keluar: TP $3 bersih, SL -$4 bersih, atau sinyal m.rec berbalik arah
   if(m.pos){
    const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),closeFee=amt*fr,netProfit=gross-closeFee-fee;
    if(netProfit>=3){
@@ -333,7 +582,6 @@ setInterval(()=>{
    return;
   }
 
-  // 2) Aturan masuk: cooldown 60s, volatilitas 10s >= 0.15%, konfirmasi m.rec + candle 5s + OFI
   if(now<m.cool)return;
   if(move10s<0.15)return;
   if(recDir===1&&m.c5Dir===1&&ofiRatio>=0.5){
