@@ -8,7 +8,7 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{
-  background:#02040a;
+  background:#02040a url('download (11).jpg') center center / cover no-repeat fixed;
   color:#d6e4ff;
   font:11px/1.45 "JetBrains Mono",Consolas,monospace;
   padding:10px;
@@ -17,26 +17,18 @@ body{
   -webkit-font-smoothing:antialiased;
   text-rendering:geometricPrecision;
 }
-#space-bg{
-  position:fixed;
-  inset:0;
-  width:100vw;
-  height:100vh;
-  z-index:-2;
-  pointer-events:none;
-}
 .vignette{
   position:fixed;
   inset:0;
   z-index:-1;
   pointer-events:none;
-  background:radial-gradient(circle at 50% 45%,transparent 28%,#010206b8 85%,#000 100%);
+  background:radial-gradient(circle at 50% 45%,transparent 35%,rgba(2,4,10,0.55) 100%);
 }
 .box{
-  background:rgba(6,13,28,0.62);
-  backdrop-filter:blur(12px);
-  -webkit-backdrop-filter:blur(12px);
-  border:1px solid rgba(0,210,255,0.22);
+  background:rgba(6,13,28,0.58);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(139,92,246,0.28);
   border-radius:10px;
   padding:10px;
   min-width:0;
@@ -88,14 +80,24 @@ button svg{width:12px;height:12px;vertical-align:-2px;margin-right:5px;fill:curr
   background:rgba(4,9,20,0.55);
 }
 main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:8px;margin:8px 0}
-#core{position:relative;height:640px;padding:0;overflow:hidden}
+#core{
+  position:relative;
+  height:640px;
+  padding:0;
+  overflow:hidden;
+  background:transparent;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  border:1px solid rgba(167,139,250,0.25);
+  box-shadow:none;
+}
 canvas{width:100%;height:100%;display:block}
 .m{
   position:absolute;left:8px;width:180px;height:140px;
   border:1px solid var(--c);
   border-radius:8px;
-  background:rgba(6,13,28,0.78);
-  backdrop-filter:blur(8px);
+  background:rgba(6,13,28,0.52);
+  backdrop-filter:blur(6px);
   padding:8px;
   box-shadow:0 0 16px -4px var(--c);
 }
@@ -136,7 +138,6 @@ td:first-child,th:first-child{text-align:left}
 </style>
 </head>
 <body>
-<canvas id="space-bg"></canvas>
 <div class="vignette"></div>
 
 <header>
@@ -200,109 +201,6 @@ td:first-child,th:first-child{text-align:left}
 
 <script src="https://s3.tradingview.com/tv.js"></script>
 <script>
-// === ANIMASI BACKGROUND BLACK HOLE LUAR ANGKASA ===
-(function(){
-  const c = document.getElementById('space-bg');
-  const ctx = c.getContext('2d');
-  let W, H, stars = [];
-  function resize(){
-    W = c.width = window.innerWidth;
-    H = c.height = window.innerHeight;
-    stars = Array.from({length: 260}, () => ({
-      x: Math.random()*W,
-      y: Math.random()*H,
-      r: Math.random()*1.5 + 0.3,
-      a: Math.random()*0.8 + 0.2,
-      s: Math.random()*0.008 + 0.002,
-      p: Math.random()*Math.PI*2
-    }));
-  }
-  window.addEventListener('resize', resize);
-  resize();
-
-  function renderSpace(ts){
-    const t = ts * 0.001;
-    ctx.fillStyle = '#02040a';
-    ctx.fillRect(0, 0, W, H);
-
-    // Nebula lembut biru-oranye di kejauhan
-    const cx = W * 0.52, cy = H * 0.44;
-    const minDim = Math.min(W, H);
-    const neb = ctx.createRadialGradient(cx, cy, minDim*0.05, cx, cy, minDim*0.65);
-    neb.addColorStop(0, 'rgba(255,165,60,0.18)');
-    neb.addColorStop(0.28, 'rgba(0,180,255,0.11)');
-    neb.addColorStop(0.6, 'rgba(18,40,90,0.08)');
-    neb.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = neb;
-    ctx.fillRect(0, 0, W, H);
-
-    // Bintang berkelip
-    for(const st of stars){
-      const alpha = st.a * (0.65 + 0.35*Math.sin(t*2 + st.p));
-      ctx.fillStyle = `rgba(220,238,255,${alpha})`;
-      ctx.beginPath();
-      ctx.arc(st.x, st.y, st.r, 0, Math.PI*2);
-      ctx.fill();
-    }
-
-    // Piringan akresi (gravitational lensing belakang)
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(-0.18);
-    const R = Math.max(85, minDim * 0.14);
-
-    // Cahaya lensing atas & bawah
-    const lens = ctx.createRadialGradient(0, 0, R*0.95, 0, 0, R*1.9);
-    lens.addColorStop(0, 'rgba(255,220,140,0.85)');
-    lens.addColorStop(0.2, 'rgba(0,210,255,0.35)');
-    lens.addColorStop(0.55, 'rgba(0,110,255,0.12)');
-    lens.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = lens;
-    ctx.beginPath();
-    ctx.arc(0, 0, R*1.9, 0, Math.PI*2);
-    ctx.fill();
-
-    // Cincin partikel berputar (piringan akresi horizontal)
-    for(let i=0;i<3;i++){
-      ctx.save();
-      ctx.scale(1, 0.24 + i*0.03);
-      ctx.rotate(t * (0.25 + i*0.08));
-      const g = ctx.createLinearGradient(-R*3.2, 0, R*3.2, 0);
-      g.addColorStop(0, 'rgba(0,210,255,0)');
-      g.addColorStop(0.2, i===1?'rgba(0,210,255,0.55)':'rgba(255,190,90,0.5)');
-      g.addColorStop(0.5, 'rgba(255,245,220,0.9)');
-      g.addColorStop(0.8, i===1?'rgba(255,170,60,0.55)':'rgba(0,210,255,0.45)');
-      g.addColorStop(1, 'rgba(0,210,255,0)');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = (18 - i*4);
-      ctx.beginPath();
-      ctx.arc(0, 0, R*(1.65 + i*0.42), 0, Math.PI*2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Event Horizon (inti hitam pekat)
-    ctx.fillStyle = '#000';
-    ctx.shadowColor = '#ffcf70';
-    ctx.shadowBlur = 24;
-    ctx.beginPath();
-    ctx.arc(0, 0, R, 0, Math.PI*2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // Cincin foton tipis
-    ctx.strokeStyle = 'rgba(255,235,190,0.85)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, R*1.02, 0, Math.PI*2);
-    ctx.stroke();
-
-    ctx.restore();
-    requestAnimationFrame(renderSpace);
-  }
-  requestAnimationFrame(renderSpace);
-})();
-
 const $=id=>document.getElementById(id);
 const M=[
  {s:'btcusdt',n:'BTC',c:'#00d2ff',tv:'BINANCE:BTCUSDT',base:63000},
@@ -667,7 +565,7 @@ function draw(ts){
    const base=ring.map(q=>rot(q));x.fillStyle='rgba(0,210,255,.10)';x.strokeStyle='rgba(240,248,255,.28)';
    for(let j=0;j<6;j++)poly([base[j],base[(j+1)%6],top[(j+1)%6],top[j]]);
   }
-  x.fillStyle=`rgba(10,32,64,${.42+.35*z})`;x.strokeStyle=`rgba(0,210,255,${.25+.45*z})`;poly(top);
+  x.fillStyle=`rgba(10,32,64,${.35+.3*z})`;x.strokeStyle=`rgba(0,210,255,${.25+.45*z})`;poly(top);
   const r=R*s*.21*(.55+.45*z),[px,py]=t.p,hex='#'+t.rgb.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
   x.fillStyle='#050a14';x.beginPath();x.arc(px,py,r*1.9,0,7);x.fill();
   glow(px,py,r*2.2,HEXS[t.to===GREEN?0:t.to===RED?1:t.to===WHITE?2:t.to===BLUE?3:4]);
@@ -681,9 +579,9 @@ function draw(ts){
  const dot=(p,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(p[0],p[1],r,0,7);x.fill()};
  const thread=(p,c,phase)=>{
   x.lineCap='round';
-  [['#000000',3.6,.5],[c,6,.16],[c,1.7,1],['#ffffff',.5,.8]].forEach(([col,w,al])=>{x.strokeStyle=col;x.lineWidth=w;x.globalAlpha=al;curve(p)});
+  [[c,6,.18],[c,1.7,1],['#ffffff',.5,.85]].forEach(([col,w,al])=>{x.strokeStyle=col;x.lineWidth=w;x.globalAlpha=al;curve(p)});
   for(let n=9;n>=0;n--){const k=(ts*.00035+phase)%1-n*.011;if(k>0){const [px,py]=bez(p,k);x.globalAlpha=1-n/10;glow(px,py,7-n*.5,n?c:'#ffffff')}}
-  x.globalAlpha=1;x.fillStyle='#050a14';x.beginPath();x.arc(...p[3],4.5,0,7);x.fill();glow(...p[3],9,c);dot(p[3],1.6,'#ffffff');
+  x.globalAlpha=1;glow(...p[3],9,c);dot(p[3],1.8,'#ffffff');
  };
  const HEX=new Map([[GREEN,'#00d2ff'],[RED,'#ffd700'],[WHITE,'#f0f8ff'],[BLUE,'#38bdf8']]);
  const used=new Set(),paths={};
