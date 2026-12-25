@@ -34,7 +34,7 @@ footer{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px}
 @media(max-width:850px){main,footer{grid-template-columns:1fr}.m{width:120px}}
 .acc{display:grid;grid-template-columns:1fr 1.6fr;gap:6px;margin-bottom:6px}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
-input,select{font:inherit;background:#0d1a33;color:#fff;border:1px solid #2b4576;padding:3px 6px;width:100px}
+input,select{font:inherit;background:#0d1a33;color:#fff;border:1px solid #2b4576;padding:3px 6px;width:90px}
 table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #1b2b4a;padding:3px 6px;text-align:right}td:first-child,th:first-child{text-align:left}
 .scroll{overflow:auto;max-height:220px}#auto.on{background:#00d2ff;color:#050a14}#msg{color:#ffe45c}
 .lg i{display:inline-block;width:10px;height:10px;margin:0 4px 0 10px}
@@ -61,6 +61,7 @@ button{border-radius:4px}button svg{width:12px;height:12px;vertical-align:-2px;m
 <button id="auto">▶ Eksekusi otomatis: MATI</button>
 <span>Manual:</span><select id="pick"></select>
 <label>Nilai $ <input id="amt" type="number" value="1000" min="10"></label>
+<label>Fee % <input id="fee" type="number" value="0.04" min="0" step="0.01" style="width:68px"></label>
 <button onclick="manual(1)" class="g"><svg viewBox="0 0 24 24"><path d="M12 4l9 14H3z"/></svg>Beli</button><button onclick="manual(-1)" class="r"><svg viewBox="0 0 24 24"><path d="M12 20L3 6h18z"/></svg>Jual</button><button onclick="close_(+$('pick').value,'Manual')"><svg viewBox="0 0 24 24"><path d="M5 3l7 7 7-7 2 2-7 7 7 7-2 2-7-7-7 7-2-2 7-7-7-7z"/></svg>Tutup posisi</button>
 <label>Saldo awal $ <input id="start" type="number" value="10000" min="100"></label><button onclick="reset()"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5v4l6-5.500L12 0z"/></svg>Reset akun</button>
 <span id="msg"></span></div>
@@ -87,8 +88,10 @@ const M=[
  {s:'paxgusdt',n:'XAUUSD*',c:'#ffd700',tv:'OANDA:XAUUSD',base:4000},
  {s:'solusdt',n:'SOL',c:'#f0f8ff',tv:'BINANCE:SOLUSDT',base:100},
  {s:'ethusdt',n:'ETH',c:'#38bdf8',tv:'BINANCE:ETHUSDT',base:2500}
-].map(m=>({...m,p:0,h:[],t:[],bids:[],asks:[],pos:null,pnl:0,last:0,ts:0,ex:0,cool:0,born:0,c5:null,c5Dir:0,c5OpenedBucket:0}));
+].map(m=>({...m,p:0,h:[],t:[],bids:[],asks:[],pos:null,pnl:0,last:0,ts:0,ex:0,cool:0,born:0,c5:null,c5Dir:0}));
 let sel=0,tape=[],parts=[],auto=false,start=10000,cash=10000,fees=0,hist=[],scanM=0,lastMsg=0,ws,url=0;
+
+const feeRate=()=>Math.max(0,(+$('fee').value||0)/100);
 
 let tf='1m';
 function chart(){
@@ -158,6 +161,7 @@ function updateCandle5s(m,p,now){
  const delta=m.c5.c-m.c5.o;
  if(delta>0)m.c5Dir=1;
  else if(delta<0)m.c5Dir=-1;
+ else m.c5Dir=0;
 }
 
 function trade(i,p,q,sell){
@@ -209,7 +213,7 @@ function panels(ts){
  const m=M[sel],S=signals(m),ok=fresh(m),G='#00d2ff',R='#ffd700';
  let {g,W,H}=hd('sc');
  const tx=(t,px,py,c='#c9d3ea',z=11,al='left')=>{g.fillStyle=c;g.font=`bold ${z}px "JetBrains Mono",Consolas,monospace`;g.textAlign=al;g.fillText(t,px,py)};
- const f=S.v[0],st=!ok?['MENUNGGU DATA','#f0f8ff']:f>=.6?['SINYAL BELI',G]:f<=-.3?['TEKANAN JUAL',R]:['NETRAL','#f0f8ff'];
+ const f=S.v[0],st=!ok?['MENUNGGU DATA','#f0f8ff']:f>=.5?['SINYAL BELI',G]:f<=-.5?['TEKANAN JUAL',R]:['NETRAL','#f0f8ff'];
  $('scm').textContent='• '+m.n;
  tx('OFI 5 DETIK: '+S.ofi.toFixed(4),4,14,'#fff',12);tx(st[0],W-4,14,st[1],12,'right');
  const norm=[S.v[0],S.v[1],S.v[2]*2-1,-Math.min(1,S.v[3]/(m.p||1)*1e4),S.v[4]*10,S.v[5]*5,S.v[6]/10];
@@ -250,17 +254,17 @@ function log(m,side,p,by,profit){
 function close_(i,by){
  const m=M[i];if(!m.pos)return say('Tidak ada posisi '+m.n);
  if(!fresh(m))return say('Data '+m.n+' belum tersedia');
- const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),f=amt*.001;
+ const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),f=amt*feeRate();
  cash+=amt+gross-f;fees+=f;const net=gross-f-fee;m.pnl+=net;m.pos=null;
+ m.cool=Date.now()+60000; // cooldown 60 detik setelah tutup posisi
  log(m,'TUTUP',out,by,net);
 }
 function open_(i,dir,by){
- const m=M[i],amt=+$('amt').value,f=amt*.001;
+ const m=M[i],amt=+$('amt').value,f=amt*feeRate();
  if(!fresh(m))return say('Data '+m.n+' belum tersedia');
  if(!(amt>=10)||amt+f>cash)return say('Saldo tidak cukup atau nilai di bawah $10');
  const now=Date.now(),p=price(m,dir);cash-=amt+f;fees+=f;
- m.pos={dir,amt,p,fee:f,openedAt:now,bucket:Math.floor(now/5000)};
- m.c5OpenedBucket=Math.floor(now/5000);
+ m.pos={dir,amt,p,fee:f,openedAt:now};
  log(m,dir>0?'BELI':'JUAL',p,by);say('');
 }
 function manual(dir){
@@ -269,7 +273,7 @@ function manual(dir){
  open_(i,dir,'Manual');
 }
 function reset(){
- start=Math.max(100,+$('start').value||10000);cash=start;fees=0;hist=[];M.forEach(m=>{m.pos=null;m.pnl=0;m.c5OpenedBucket=0});say('Akun direset');render();
+ start=Math.max(100,+$('start').value||10000);cash=start;fees=0;hist=[];M.forEach(m=>{m.pos=null;m.pnl=0;m.cool=0});say('Akun direset');render();
 }
 $('pick').innerHTML=M.map((m,i)=>`<option value="${i}">${m.n}</option>`).join('');
 $('auto').onclick=()=>{auto=!auto;$('auto').textContent=(auto?'■ ':'▶ ')+'Eksekusi otomatis: '+(auto?'AKTIF':'MATI');$('auto').className=auto?'on':''};
@@ -298,36 +302,44 @@ const fmt=(v,d=2)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFrac
 let turn=0;
 setInterval(()=>{
  const i=scanM=turn++%4,m=M[i];if(!fresh(m))return;
- const a=analyze(m),q=m.rec||{all:m.c5Dir*.2,ma:'-',osc:'-',label:'5S'};
- const dir=m.c5Dir||(q.all>.1?1:q.all<-.1?-1:0);
- a.act=dir>0?'BELI':dir<0?'JUAL':'TAHAN';a.score=q.all;
- $('list').insertAdjacentHTML('afterbegin',`<div class="d ${a.act}"><div><b style="color:${m.c}">${m.n} · ${dir>0?'5S NAIK':dir<0?'5S TURUN':q.label}</b><b>${Math.round(a.score*100)}</b></div><div><span>${fmt(m.p)}</span><span>TF 5s</span></div><div><span>MA ${q.ma}</span><span>Osilator ${q.osc}</span></div></div>`);
+ const q=m.rec;if(!q||Date.now()-m.recAt>20000)return;
+ const recDir=q.all>.1?1:q.all<-.1?-1:0;
+ const act=recDir>0?'BELI':recDir<0?'JUAL':'TAHAN';
+ $('list').insertAdjacentHTML('afterbegin',`<div class="d ${act}"><div><b style="color:${m.c}">${m.n} · ${q.label}</b><b>${Math.round(q.all*100)}</b></div><div><span>${fmt(m.p)}</span><span>TF ${tf}</span></div><div><span>MA ${q.ma}</span><span>Osilator ${q.osc}</span></div></div>`);
  while($('list').children.length>9)$('list').lastChild.remove();
 },900);
 
-// Eksekusi 4 pasar bersamaan setiap detik mengikuti candle 5s, auto-close 3.5s, re-entry di candle 5s baru + TP $3
+// Bot dengan filter konfirmasi (m.rec + candle 5s + OFI >= 0.5 / <= -0.5),
+// filter volatilitas 10s >= 0.15%, TP $3 / SL -$4 bersih, pembalikan sinyal & cooldown 60s
 setInterval(()=>{
  if(!auto)return;
- const now=Date.now(),curBucket=Math.floor(now/5000);
+ const now=Date.now(),fr=feeRate();
  M.forEach((m,i)=>{
-  if(!fresh(m))return;
+  if(!fresh(m)||!m.rec||now-m.recAt>20000)return;
   updateCandle5s(m,m.p,now);
+  const recDir=m.rec.all>.1?1:m.rec.all<-.1?-1:0;
+  const sig=signals(m),ofiRatio=sig.v[0],move10s=Math.abs(sig.v[4]);
 
-  // 1) Auto-close setelah 3.5 detik atau jika TP $3 bersih tercapai
+  // 1) Aturan keluar: TP $3 bersih, SL -$4 bersih, atau sinyal m.rec berbalik arah
   if(m.pos){
-   const age=now-(m.pos.openedAt||now);
-   const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),closeFee=amt*.001,netProfit=gross-closeFee-fee;
-   if(age>=3500){
-    close_(i,'Bot 3.5s');
-   }else if(netProfit>=3){
+   const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),closeFee=amt*fr,netProfit=gross-closeFee-fee;
+   if(netProfit>=3){
     close_(i,'Bot TP $3');
+   }else if(netProfit<=-4){
+    close_(i,'Bot SL -$4');
+   }else if(recDir!==0&&recDir!==dir){
+    close_(i,'Bot Reversal');
    }
+   return;
   }
 
-  // 2) Eksekusi lagi saat belum ada posisi & candle 5s baru muncul (atau belum pernah buka di bucket ini)
-  if(!m.pos&&m.c5OpenedBucket!==curBucket){
-   const dir=m.c5Dir||(m.rec?(m.rec.all>=0?1:-1):1);
-   open_(i,dir,'Bot 5s');
+  // 2) Aturan masuk: cooldown 60s, volatilitas 10s >= 0.15%, konfirmasi m.rec + candle 5s + OFI
+  if(now<m.cool)return;
+  if(move10s<0.15)return;
+  if(recDir===1&&m.c5Dir===1&&ofiRatio>=0.5){
+   open_(i,1,'Bot Filter');
+  }else if(recDir===-1&&m.c5Dir===-1&&ofiRatio<=-0.5){
+   open_(i,-1,'Bot Filter');
   }
  });
 },1000);
