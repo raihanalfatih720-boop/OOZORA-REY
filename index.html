@@ -292,6 +292,23 @@ setInterval(()=>{
  }
 },900);
 
+// Auto Take-Profit $3 bersih & langsung eksekusi ulang
+setInterval(()=>{
+ if(!auto)return;
+ M.forEach((m,i)=>{
+  if(!m.pos||!fresh(m))return;
+  const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),closeFee=amt*.001,netProfit=gross-closeFee-fee;
+  if(netProfit>=3){
+   close_(i,'Bot TP $3');
+   if(!m.pos&&m.rec){
+    const nextDir=m.rec.all>.1?1:m.rec.all<-.1?-1:dir;
+    open_(i,nextDir,'Bot');
+    m.cool=Date.now()+60000;
+   }
+  }
+ });
+},300);
+
 setInterval(()=>{M.forEach((m,i)=>{
  if(!m.p)return;m.h.push(m.p);m.hAt=Date.now();if(m.h.length>240)m.h.shift();
  const el=$('m'+i),ch=(m.p/m.h[0]-1)*100,lo=Math.min(...m.h),r=Math.max(...m.h)-lo||1;
