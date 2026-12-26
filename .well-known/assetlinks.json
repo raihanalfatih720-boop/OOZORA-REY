@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.raihanalfatih720_boop.twa",
+        "sha256_cert_fingerprints": ["7F:73:96:69:50:E8:5E:A9:47:B8:58:08:06:CA:65:A7:36:C2:00:42:30:61:B4:91:79:6A:18:E1:C0:64:56:0E"]
+      }
+    }]
