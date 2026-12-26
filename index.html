@@ -216,7 +216,7 @@ const M=[
  {s:'paxgusdt',n:'XAUUSD*',c:'#ffd700',tv:'OANDA:XAUUSD',base:4000},
  {s:'solusdt',n:'SOL',c:'#f0f8ff',tv:'BINANCE:SOLUSDT',base:100},
  {s:'ethusdt',n:'ETH',c:'#38bdf8',tv:'BINANCE:ETHUSDT',base:2500}
-].map(m=>({...m,p:0,h:[],t:[],bids:[],asks:[],pos:null,pnl:0,last:0,ts:0,ex:0,cool:0,born:0,c5:null,c5Dir:0}));
+].map(m=>({...m,p:0,h:[],t:[],bids:[],asks:[],pos:null,pnl:0,last:0,ts:0,ex:0,cool:0,born:0,c5:null,c5Dir:0,sigStreak:0,sigDir:0,rec1h:null,rec1hAt:0}));
 let sel=0,tape=[],parts=[],auto=false,start=10000,cash=10000,fees=0,hist=[],scanM=0,lastMsg=0,ws,url=0;
 
 const feeRate=()=>Math.max(0,(+$('fee').value||0)/100);
@@ -292,13 +292,24 @@ function rate(k){
  const count=a=>a.filter(x=>x>0).length+'B/'+a.filter(x=>x<0).length+'J';
  return{all,ma:count(mas),osc:count(osc),label:all>.5?'SANGAT BELI':all>.1?'BELI':all<-.5?'SANGAT JUAL':all<-.1?'JUAL':'NETRAL'};
 }
-function rateAll(){M.forEach(async m=>{
- const t=tf;
- try{
-  const res=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${m.s.toUpperCase()}&interval=${t}&limit=300`);
-  const k=await res.json();if(t==tf){m.rec=rate(k);m.recAt=Date.now()}
- }catch(e){}
-})}
+function rateAll(){
+ M.forEach(async m=>{
+  const t=tf;
+  try{
+   const res=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${m.s.toUpperCase()}&interval=${t}&limit=300`);
+   const k=await res.json();
+   if(t==tf){m.rec=rate(k);m.recAt=Date.now()}
+  }catch(e){}
+  // Ambil bias timeframe 1 jam (dual-timeframe filter) untuk arah utama bot
+  try{
+   if(!m.rec1hAt||Date.now()-m.rec1hAt>15000){
+    const res1h=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${m.s.toUpperCase()}&interval=1h&limit=300`);
+    const k1h=await res1h.json();
+    m.rec1h=rate(k1h);m.rec1hAt=Date.now();
+   }
+  }catch(e){}
+ });
+}
 rateAll();setInterval(rateAll,5000);
 
 M.forEach((m,i)=>{
@@ -415,7 +426,8 @@ function close_(i,by){
  if(!fresh(m))return say('Data '+m.n+' belum tersedia');
  const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),f=amt*feeRate();
  cash+=amt+gross-f;fees+=f;const net=gross-f-fee;m.pnl+=net;m.pos=null;
- m.cool=Date.now()+60000;
+ m.cool=Date.now()+120000; // cooldown 2 menit agar tidak overtrade saat sideways
+ m.sigStreak=0;m.sigDir=0;
  log(m,'TUTUP',out,by,net);
 }
 function open_(i,dir,by){
@@ -432,7 +444,7 @@ function manual(dir){
  open_(i,dir,'Manual');
 }
 function reset(){
- start=Math.max(100,+$('start').value||10000);cash=start;fees=0;hist=[];M.forEach(m=>{m.pos=null;m.pnl=0;m.cool=0});say('Akun direset');render();
+ start=Math.max(100,+$('start').value||10000);cash=start;fees=0;hist=[];M.forEach(m=>{m.pos=null;m.pnl=0;m.cool=0;m.sigStreak=0;m.sigDir=0});say('Akun direset');render();
 }
 $('pick').innerHTML=M.map((m,i)=>`<option value="${i}">${m.n}</option>`).join('');
 $('auto').onclick=()=>{auto=!auto;$('auto').textContent=(auto?'■ ':'▶ ')+'Eksekusi otomatis: '+(auto?'AKTIF':'MATI');$('auto').className=auto?'on':''};
@@ -474,27 +486,58 @@ setInterval(()=>{
  M.forEach((m,i)=>{
   if(!fresh(m)||!m.rec||now-m.recAt>20000)return;
   updateCandle5s(m,m.p,now);
-  const recDir=m.rec.all>.1?1:m.rec.all<-.1?-1:0;
-  const sig=signals(m),ofiRatio=sig.v[0],move10s=Math.abs(sig.v[4]);
+
+  // Dead zone tegas: hanya anggap sinyal valid jika skor >= +0.30 atau <= -0.30
+  const score=m.rec.all;
+  const recDir=score>=0.30?1:score<=-0.30?-1:0;
+
+  // Bias timeframe 1h (wajib searah dengan tren 1 jam)
+  const h1Score=m.rec1h?m.rec1h.all:0;
+  const h1Dir=h1Score>=0.15?1:h1Score<=-0.15?-1:0;
+
+  const sig=signals(m),ofiRatio=sig.v[0];
+  const a=analyze(m);
+  const buyPct=a.buy/(a.buy+a.sell||1);
 
   if(m.pos){
    const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),closeFee=amt*fr,netProfit=gross-closeFee-fee;
-   if(netProfit>=3){
-    close_(i,'Bot TP $3');
-   }else if(netProfit<=-4){
-    close_(i,'Bot SL -$4');
-   }else if(recDir!==0&&recDir!==dir){
+   // TP +0.50%, SL -0.25% (rasio Risk:Reward 1:2, proporsional terhadap nilai posisi)
+   const tpTarget=amt*0.005;
+   const slTarget=-amt*0.0025;
+   if(netProfit>=tpTarget){
+    close_(i,'Bot TP');
+   }else if(netProfit<=slTarget){
+    close_(i,'Bot SL');
+   }else if(recDir!==0&&recDir!==dir&&h1Dir===recDir){
     close_(i,'Bot Reversal');
    }
    return;
   }
 
   if(now<m.cool)return;
-  if(move10s<0.15)return;
-  if(recDir===1&&m.c5Dir===1&&ofiRatio>=0.5){
-   open_(i,1,'Bot Filter');
-  }else if(recDir===-1&&m.c5Dir===-1&&ofiRatio<=-0.5){
-   open_(i,-1,'Bot Filter');
+
+  // Tentukan arah kandidat hanya jika TF aktif, TF 1h, dan arus Buyer/Seller 60s searah
+  let candDir=0;
+  if(recDir===1&&h1Dir===1&&m.c5Dir===1&&buyPct>=0.60&&ofiRatio>=0.30){
+   candDir=1;
+  }else if(recDir===-1&&h1Dir===-1&&m.c5Dir===-1&&buyPct<=0.40&&ofiRatio<=-0.30){
+   candDir=-1;
+  }
+
+  // Debounce: sinyal harus konsisten minimal 3 detik berturut-turut
+  if(candDir!==0){
+   if(m.sigDir===candDir){
+    m.sigStreak=(m.sigStreak||0)+1;
+   }else{
+    m.sigDir=candDir;
+    m.sigStreak=1;
+   }
+   if(m.sigStreak>=3){
+    m.sigStreak=0;m.sigDir=0;
+    open_(i,candDir,'Bot 1h+Scalp');
+   }
+  }else{
+   m.sigStreak=0;m.sigDir=0;
   }
  });
 },1000);
