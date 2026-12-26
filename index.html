@@ -216,7 +216,7 @@ const M=[
  {s:'paxgusdt',n:'XAUUSD*',c:'#ffd700',tv:'OANDA:XAUUSD',base:4000},
  {s:'solusdt',n:'SOL',c:'#f0f8ff',tv:'BINANCE:SOLUSDT',base:100},
  {s:'ethusdt',n:'ETH',c:'#38bdf8',tv:'BINANCE:ETHUSDT',base:2500}
-].map(m=>({...m,p:0,h:[],t:[],bids:[],asks:[],pos:null,pnl:0,last:0,ts:0,ex:0,cool:0,born:0,c5:null,c5Dir:0,sigStreak:0,sigDir:0,rec1h:null,rec1hAt:0}));
+].map(m=>({...m,p:0,h:[],t:[],bids:[],asks:[],pos:null,pnl:0,last:0,ts:0,ex:0,cool:0,born:0,c5:null,c5Dir:0,sigStreak:0,sigDir:0,rec1h:null,rec1hAt:0,gaState:0}));
 let sel=0,tape=[],parts=[],auto=false,start=10000,cash=10000,fees=0,hist=[],scanM=0,lastMsg=0,ws,url=0;
 
 const feeRate=()=>Math.max(0,(+$('fee').value||0)/100);
@@ -300,7 +300,6 @@ function rateAll(){
    const k=await res.json();
    if(t==tf){m.rec=rate(k);m.recAt=Date.now()}
   }catch(e){}
-  // Ambil bias timeframe 1 jam (dual-timeframe filter) untuk arah utama bot
   try{
    if(!m.rec1hAt||Date.now()-m.rec1hAt>15000){
     const res1h=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${m.s.toUpperCase()}&interval=1h&limit=300`);
@@ -426,7 +425,7 @@ function close_(i,by){
  if(!fresh(m))return say('Data '+m.n+' belum tersedia');
  const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),f=amt*feeRate();
  cash+=amt+gross-f;fees+=f;const net=gross-f-fee;m.pnl+=net;m.pos=null;
- m.cool=Date.now()+120000; // cooldown 2 menit agar tidak overtrade saat sideways
+ m.cool=Date.now()+120000;
  m.sigStreak=0;m.sigDir=0;
  log(m,'TUTUP',out,by,net);
 }
@@ -444,7 +443,7 @@ function manual(dir){
  open_(i,dir,'Manual');
 }
 function reset(){
- start=Math.max(100,+$('start').value||10000);cash=start;fees=0;hist=[];M.forEach(m=>{m.pos=null;m.pnl=0;m.cool=0;m.sigStreak=0;m.sigDir=0});say('Akun direset');render();
+ start=Math.max(100,+$('start').value||10000);cash=start;fees=0;hist=[];M.forEach(m=>{m.pos=null;m.pnl=0;m.cool=0;m.sigStreak=0;m.sigDir=0;m.gaState=0});say('Akun direset');render();
 }
 $('pick').innerHTML=M.map((m,i)=>`<option value="${i}">${m.n}</option>`).join('');
 $('auto').onclick=()=>{auto=!auto;$('auto').textContent=(auto?'■ ':'▶ ')+'Eksekusi otomatis: '+(auto?'AKTIF':'MATI');$('auto').className=auto?'on':''};
@@ -470,6 +469,29 @@ function analyze(m){
 }
 const fmt=(v,d=2)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 
+// Mesin sinyal gaya GainzAlgo (EMA ribbon + breakout + order flow) tanpa webhook
+function gainzAlgoSignal(m){
+ const h=m.h;
+ if(!m.p||h.length<25)return{dir:0,flip:0,tag:'WAIT'};
+ const calcEma=(arr,len)=>{
+  const k=2/(len+1);let e=arr[0];
+  for(let i=1;i<arr.length;i++)e=arr[i]*k+e*(1-k);
+  return e;
+ };
+ const fast=calcEma(h,8),slow=calcEma(h,21);
+ const win=h.slice(-20),hi=Math.max(...win),lo=Math.min(...win);
+ const sig=signals(m),ofi=sig.v[0];
+ const a=analyze(m),buyPct=a.buy/(a.buy+a.sell||1);
+
+ let dir=0;
+ if(fast>slow&&m.p>=hi*0.9994&&buyPct>=0.58&&ofi>=0.20)dir=1;
+ else if(fast<slow&&m.p<=lo*1.0006&&buyPct<=0.42&&ofi<=-0.20)dir=-1;
+
+ const flip=(m.gaState!==0&&dir!==0&&dir!==m.gaState)?dir:0;
+ if(dir!==0)m.gaState=dir;
+ return{dir,flip,tag:dir===1?'GA-BUY':dir===-1?'GA-SELL':'HOLD'};
+}
+
 let turn=0;
 setInterval(()=>{
  const i=scanM=turn++%4,m=M[i];if(!fresh(m))return;
@@ -487,27 +509,26 @@ setInterval(()=>{
   if(!fresh(m)||!m.rec||now-m.recAt>20000)return;
   updateCandle5s(m,m.p,now);
 
-  // Dead zone tegas: hanya anggap sinyal valid jika skor >= +0.30 atau <= -0.30
   const score=m.rec.all;
   const recDir=score>=0.30?1:score<=-0.30?-1:0;
-
-  // Bias timeframe 1h (wajib searah dengan tren 1 jam)
   const h1Score=m.rec1h?m.rec1h.all:0;
   const h1Dir=h1Score>=0.15?1:h1Score<=-0.15?-1:0;
 
   const sig=signals(m),ofiRatio=sig.v[0];
   const a=analyze(m);
   const buyPct=a.buy/(a.buy+a.sell||1);
+  const ga=gainzAlgoSignal(m);
 
   if(m.pos){
    const {dir,amt,p,fee}=m.pos,out=price(m,-dir),gross=amt*dir*(out/p-1),closeFee=amt*fr,netProfit=gross-closeFee-fee;
-   // TP +0.50%, SL -0.25% (rasio Risk:Reward 1:2, proporsional terhadap nilai posisi)
    const tpTarget=amt*0.005;
    const slTarget=-amt*0.0025;
    if(netProfit>=tpTarget){
-    close_(i,'Bot TP');
+    close_(i,'GA TP');
    }else if(netProfit<=slTarget){
-    close_(i,'Bot SL');
+    close_(i,'GA SL');
+   }else if(ga.flip!==0&&ga.flip!==dir){
+    close_(i,'GA Flip');
    }else if(recDir!==0&&recDir!==dir&&h1Dir===recDir){
     close_(i,'Bot Reversal');
    }
@@ -516,15 +537,13 @@ setInterval(()=>{
 
   if(now<m.cool)return;
 
-  // Tentukan arah kandidat hanya jika TF aktif, TF 1h, dan arus Buyer/Seller 60s searah
   let candDir=0;
-  if(recDir===1&&h1Dir===1&&m.c5Dir===1&&buyPct>=0.60&&ofiRatio>=0.30){
+  if(ga.dir===1&&h1Dir>=0&&m.c5Dir===1&&buyPct>=0.58&&ofiRatio>=0.20){
    candDir=1;
-  }else if(recDir===-1&&h1Dir===-1&&m.c5Dir===-1&&buyPct<=0.40&&ofiRatio<=-0.30){
+  }else if(ga.dir===-1&&h1Dir<=0&&m.c5Dir===-1&&buyPct<=0.42&&ofiRatio<=-0.20){
    candDir=-1;
   }
 
-  // Debounce: sinyal harus konsisten minimal 3 detik berturut-turut
   if(candDir!==0){
    if(m.sigDir===candDir){
     m.sigStreak=(m.sigStreak||0)+1;
@@ -532,9 +551,10 @@ setInterval(()=>{
     m.sigDir=candDir;
     m.sigStreak=1;
    }
+   say(`GainzAlgo Engine: ${candDir>0?'BUY':'SELL'} ${m.n} (${m.sigStreak}/3)`);
    if(m.sigStreak>=3){
     m.sigStreak=0;m.sigDir=0;
-    open_(i,candDir,'Bot 1h+Scalp');
+    open_(i,candDir,'GainzAlgo 1h+Scalp');
    }
   }else{
    m.sigStreak=0;m.sigDir=0;
@@ -684,7 +704,6 @@ function draw(ts){
  requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
-  const GAINZ_RELAY_URL = "https://oozora-rey.takiyarey6.workers.dev/signal";
 </script>
 </body>
 </html>
